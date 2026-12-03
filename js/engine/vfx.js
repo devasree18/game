@@ -908,25 +908,222 @@
 
     drawPlayer(ctx, state) {
       const p = state.player;
+      const charId = p.character || 'survivor';
+      const moving = Math.hypot(p.vx || 0, p.vy || 0) > 5;
+      const wag = moving ? Math.sin(state.elapsed * 14) * 0.35 : Math.sin(state.elapsed * 3) * 0.12;
+
       ctx.save();
       ctx.translate(p.x, p.y);
-      if (p.hidden) ctx.globalAlpha = 0.4;
+      if (p.hidden) ctx.globalAlpha = 0.38;
       if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 16) % 2 === 0) ctx.globalAlpha = 0.55;
 
-      // Facing cone indicator
       ctx.rotate(p.angle);
-      ctx.fillStyle = '#38bdf8';
-      ctx.beginPath();
-      ctx.arc(0, 0, 13, 0, Math.PI * 2);
-      ctx.fill();
 
-      ctx.fillStyle = '#e0f2fe';
-      ctx.beginPath();
-      ctx.moveTo(15, 0);
-      ctx.lineTo(6, -6);
-      ctx.lineTo(6, 6);
-      ctx.closePath();
-      ctx.fill();
+      if (charId === 'mouse') {
+        // Long swishing pink tail
+        ctx.strokeStyle = '#f9a8d4';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-10, 0);
+        ctx.quadraticCurveTo(-18, wag * 14, -24, -wag * 10);
+        ctx.stroke();
+
+        // Sleek grey mouse body
+        ctx.fillStyle = '#94a3b8';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Big round mouse ears with pink inside
+        [-8, 8].forEach((ey) => {
+          ctx.fillStyle = '#cbd5e1';
+          ctx.beginPath();
+          ctx.arc(2, ey, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#f472b6';
+          ctx.beginPath();
+          ctx.arc(2.5, ey, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Snout, eyes, pink nose & whiskers
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(8, -3, 1.6, 0, Math.PI * 2);
+        ctx.arc(8, 3, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.arc(13, 0, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.7)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(11, -2); ctx.lineTo(14, -7);
+        ctx.moveTo(11, 2); ctx.lineTo(14, 7);
+        ctx.stroke();
+      } else if (charId === 'bunny') {
+        // Fluffy cottontail
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(-12, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // White rabbit body
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 11.5, 10.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Long bunny ears swept back slightly
+        [-5.5, 5.5].forEach((ey, idx) => {
+          ctx.save();
+          ctx.translate(-2, ey);
+          ctx.rotate((idx === 0 ? -0.35 : 0.35) + wag * 0.25);
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#475569';
+          ctx.beginPath();
+          ctx.ellipse(-6, 0, 9.5, 3.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fda4af';
+          ctx.beginPath();
+          ctx.ellipse(-6, 0, 6.2, 1.7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Eyes & twitchy pink nose
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(6.5, -3.5, 1.7, 0, Math.PI * 2);
+        ctx.arc(6.5, 3.5, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.arc(11.5, 0, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (charId === 'cat') {
+        // Curled black cat tail
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-10, 0);
+        ctx.quadraticCurveTo(-18, wag * 15, -21, -7 + wag * 8);
+        ctx.stroke();
+
+        // Midnight black cat body
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 11.5, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pointed cat ears
+        [-6, 6].forEach((ey) => {
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.moveTo(-2, ey * 0.6);
+          ctx.lineTo(-6, ey * 1.8);
+          ctx.lineTo(5, ey * 1.15);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // Glowing emerald cat eyes & whiskers
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.arc(7, -3.3, 1.9, 0, Math.PI * 2);
+        ctx.arc(7, 3.3, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (charId === 'fox') {
+        // Bushy white-tipped fox tail
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath();
+        ctx.ellipse(-15, wag * 5, 8.5, 4.2, wag * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(-21, wag * 7, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Russet fox body
+        ctx.fillStyle = '#ea580c';
+        ctx.strokeStyle = '#431407';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 12, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pointed fox ears
+        [-6, 6].forEach((ey) => {
+          ctx.fillStyle = '#c2410c';
+          ctx.beginPath();
+          ctx.moveTo(-1, ey * 0.65);
+          ctx.lineTo(-6, ey * 1.85);
+          ctx.lineTo(5, ey * 1.2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // White cheek snout & dark nose
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.arc(9, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(13, 0, 2, 0, Math.PI * 2);
+        ctx.arc(6.5, -3.2, 1.6, 0, Math.PI * 2);
+        ctx.arc(6.5, 3.2, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Classic Trenchcoat Survivor
+        ctx.fillStyle = '#1e3a5f';
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(-1, 0, 10, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f1f5f9';
+        ctx.beginPath();
+        ctx.arc(9, 6, 3.2, 0, Math.PI * 2);
+        ctx.arc(9, -6, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(1, 0, 7.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(-1, 0, 6.2, Math.PI * 0.55, Math.PI * 1.45);
+        ctx.fill();
+      }
+
+      if (state.levelConfig.hasFlashlight) {
+        ctx.fillStyle = p.flashlightOn ? '#fde047' : '#64748b';
+        ctx.fillRect(10, 4, 7, 4);
+      }
 
       ctx.restore();
 
