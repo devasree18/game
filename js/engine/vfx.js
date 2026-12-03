@@ -65,6 +65,36 @@
         if (p.y < 0) p.y += h;
         if (p.y > h) p.y -= h;
       }
+
+      // Spawn subtle spectral wisps behind active ghosts
+      for (const e of state.enemies || []) {
+        if (e.vanished) continue;
+        if (e.activeReality && e.activeReality !== state.reality) continue;
+        if (Math.random() < dt * 7) {
+          this.ghostWisps.push({
+            x: e.x + (Math.random() - 0.5) * 14,
+            y: e.y + 8 + (Math.random() - 0.5) * 8,
+            r: 4 + Math.random() * 5,
+            alpha: 0.34,
+            color: e.type === 'screamer'
+              ? '239,68,68'
+              : e.type === 'shadow'
+              ? '15,23,42'
+              : e.type === 'phantom_conductor'
+              ? '250,204,21'
+              : e.activeReality === 'haunted'
+              ? '56,189,248'
+              : '203,213,225'
+          });
+        }
+      }
+      for (let i = this.ghostWisps.length - 1; i >= 0; i--) {
+        const wisp = this.ghostWisps[i];
+        wisp.alpha -= dt * 0.65;
+        wisp.r += dt * 4;
+        wisp.y -= dt * 10;
+        if (wisp.alpha <= 0) this.ghostWisps.splice(i, 1);
+      }
     }
 
     render(ctx, canvas, state) {
@@ -637,11 +667,18 @@
     }
 
     drawEnemies(ctx, state) {
+      // Draw trailing ghost wisps behind enemies
+      for (const w of this.ghostWisps) {
+        ctx.fillStyle = `rgba(${w.color}, ${w.alpha})`;
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       for (const e of state.enemies) {
         if (e.activeReality && e.activeReality !== state.reality) {
-          // Faint ghost silhouette in opposite reality
           ctx.save();
-          ctx.globalAlpha = 0.18;
+          ctx.globalAlpha = 0.22;
           this.drawSingleEnemy(ctx, e, state);
           ctx.restore();
           continue;
@@ -651,112 +688,219 @@
       }
     }
 
+    drawDrapedGhost(ctx, opts, t) {
+      const s = opts.scale || 1;
+      const armWave = Math.sin(t * 4.4 + (opts.seed || 0)) * 3.5;
+      const hemWave = Math.sin(t * 6.2 + (opts.seed || 0)) * 2.5;
+
+      ctx.save();
+      ctx.scale(s, s);
+
+      // Soft eerie spectral halo
+      if (opts.auraColor) {
+        const aura = ctx.createRadialGradient(0, -2, 4, 0, 0, 32);
+        aura.addColorStop(0, opts.auraColor);
+        aura.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, 32, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Billowing draped sheet ghost silhouette (raised arms + flowing skirt)
+      const grad = ctx.createLinearGradient(-16, -24, 16, 22);
+      grad.addColorStop(0, opts.topColor);
+      grad.addColorStop(0.55, opts.midColor);
+      grad.addColorStop(1, opts.bottomColor);
+
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = opts.outlineColor || '#090d16';
+      ctx.lineWidth = 1.8;
+      ctx.lineJoin = 'round';
+
+      ctx.beginPath();
+      // Top of ghost head
+      ctx.moveTo(0, -23);
+      // Left neck -> raised spooky left sleeve/arm
+      ctx.bezierCurveTo(-5, -23, -7, -14, -8, -11);
+      ctx.bezierCurveTo(-14, -15, -20, -24 + armWave, -24, -18 + armWave);
+      ctx.bezierCurveTo(-28, -11 + armWave, -24, 1 + armWave * 0.5, -17, 6);
+      // Flowing left cloak & wavy tattered bottom hem
+      ctx.bezierCurveTo(-18, 13, -19, 19 + hemWave, -13, 21 + hemWave);
+      ctx.quadraticCurveTo(-7, 17 - hemWave, -2, 21 + hemWave * 0.6);
+      ctx.quadraticCurveTo(4, 24 - hemWave, 9, 19 + hemWave);
+      ctx.quadraticCurveTo(15, 23 + hemWave * 0.5, 17, 15);
+      // Right cloak -> raised spooky right sleeve/arm
+      ctx.bezierCurveTo(23, 8, 28, -8 - armWave, 24, -17 - armWave);
+      ctx.bezierCurveTo(20, -23 - armWave, 13, -15, 8, -11);
+      ctx.bezierCurveTo(7, -14, 5, -23, 0, -23);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Draped cloth fold lines (just like classic illustrated sheet ghost)
+      ctx.strokeStyle = opts.foldColor || 'rgba(15, 23, 42, 0.55)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-12, -5);
+      ctx.quadraticCurveTo(0, 3, 12, -5);
+      ctx.moveTo(-18, -11 + armWave * 0.4);
+      ctx.quadraticCurveTo(-16, -1, -11, 4);
+      ctx.moveTo(18, -10 - armWave * 0.4);
+      ctx.quadraticCurveTo(15, 0, 10, 5);
+      ctx.moveTo(-5, 3);
+      ctx.lineTo(5, 18);
+      ctx.stroke();
+
+      // Hollow dark / glowing eye sockets
+      ctx.fillStyle = opts.eyeColor || '#090d16';
+      ctx.beginPath();
+      ctx.ellipse(-3.5, -14.5, 2.2, 2.9, 0, 0, Math.PI * 2);
+      ctx.ellipse(3.5, -14.5, 2.2, 2.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nose/shadow bridge line
+      ctx.strokeStyle = opts.eyeColor || '#090d16';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(0, -10);
+      ctx.stroke();
+
+      if (opts.pupilColor) {
+        ctx.fillStyle = opts.pupilColor;
+        ctx.beginPath();
+        ctx.arc(-3.5, -14.5, 1.0, 0, Math.PI * 2);
+        ctx.arc(3.5, -14.5, 1.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (opts.screamMouth !== false) {
+        ctx.fillStyle = opts.eyeColor || '#090d16';
+        ctx.beginPath();
+        ctx.ellipse(0, -8.2, opts.screamMouth ? 3.0 : 2.3, opts.screamMouth ? 3.8 : 2.9, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (opts.conductorCap) {
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = opts.capTrim || '#eab308';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-8, -28, 16, 7, 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = opts.capTrim || '#eab308';
+        ctx.fillRect(-9, -22, 18, 2.5);
+      }
+
+      ctx.restore();
+    }
+
     drawSingleEnemy(ctx, e, state) {
-      const bob = Math.sin(state.elapsed * 4 + e.x * 0.03) * 3;
+      const bob = Math.sin(state.elapsed * 3.8 + e.x * 0.03) * 3.5;
       ctx.save();
       ctx.translate(e.x, e.y + bob);
 
       if (e.type === 'silent_passenger') {
-        // Coat & porcelain mask
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
-        ctx.beginPath();
-        ctx.arc(0, 0, 22, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#1e293b';
-        ctx.beginPath();
-        ctx.arc(0, 0, 15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#f8fafc';
-        ctx.beginPath();
-        ctx.arc(0, -2, 8, 0, Math.PI * 2);
-        ctx.fill();
-        // Alert indicator
+        this.drawDrapedGhost(ctx, {
+          seed: 0.4,
+          scale: 1.24,
+          topColor: '#f8fafc',
+          midColor: '#cbd5e1',
+          bottomColor: '#94a3b8',
+          outlineColor: '#0f172a',
+          auraColor: e.alertState === 'investigate' ? 'rgba(250, 204, 21, 0.36)' : 'rgba(226, 232, 240, 0.3)',
+          eyeColor: '#090d16',
+          pupilColor: e.alertState === 'investigate' ? '#facc15' : null
+        }, state.elapsed);
         if (e.alertState === 'investigate') {
           ctx.fillStyle = '#facc15';
-          ctx.font = 'bold 14px sans-serif';
+          ctx.font = 'bold 13px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('?!', 0, -22);
+          ctx.fillText('?!', 0, -34);
         }
       } else if (e.type === 'corridor_wraith') {
-        ctx.fillStyle = e.activeReality === 'haunted' ? 'rgba(56, 189, 248, 0.35)' : 'rgba(245, 158, 11, 0.35)';
-        ctx.beginPath();
-        ctx.arc(0, 0, 20, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = e.activeReality === 'haunted' ? '#bae6fd' : '#fde68a';
-        ctx.beginPath();
-        ctx.arc(0, 0, 11, 0, Math.PI * 2);
-        ctx.fill();
+        const isH = e.activeReality === 'haunted';
+        this.drawDrapedGhost(ctx, {
+          seed: 1.7,
+          scale: 1.18,
+          topColor: isH ? '#e0f2fe' : '#fef9c3',
+          midColor: isH ? '#7dd3fc' : '#fbbf24',
+          bottomColor: isH ? '#0284c7' : '#d97706',
+          outlineColor: isH ? '#082f49' : '#451a03',
+          auraColor: isH ? 'rgba(56, 189, 248, 0.38)' : 'rgba(245, 158, 11, 0.34)',
+          eyeColor: '#090d16',
+          pupilColor: isH ? '#ffffff' : '#fef08a'
+        }, state.elapsed);
       } else if (e.type === 'stalker') {
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.2)';
-        ctx.beginPath();
-        ctx.arc(0, 0, 22, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#0f172a';
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        // Glowing eyes
-        ctx.fillStyle = e.lunging ? '#ef4444' : '#f8fafc';
-        ctx.fillRect(-5, -3, 3, 3);
-        ctx.fillRect(2, -3, 3, 3);
+        this.drawDrapedGhost(ctx, {
+          seed: 2.5,
+          scale: 1.26,
+          topColor: '#e2e8f0',
+          midColor: '#64748b',
+          bottomColor: '#1e293b',
+          outlineColor: '#020617',
+          auraColor: e.lunging ? 'rgba(239, 68, 68, 0.45)' : 'rgba(203, 213, 225, 0.28)',
+          eyeColor: '#020617',
+          pupilColor: e.lunging ? '#ef4444' : '#f8fafc'
+        }, state.elapsed);
       } else if (e.type === 'screamer') {
         if (e.chargingShriek > 0) {
-          ctx.strokeStyle = 'rgba(239, 68, 68, 0.75)';
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
           ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.arc(0, 0, 24 + (1 - e.chargingShriek) * 26, 0, Math.PI * 2);
+          ctx.arc(0, 0, 26 + (1 - e.chargingShriek) * 30, 0, Math.PI * 2);
           ctx.stroke();
         }
-        ctx.fillStyle = '#7f1d1d';
-        ctx.beginPath();
-        ctx.arc(0, 0, 15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fecaca';
-        ctx.beginPath();
-        ctx.arc(0, 2, 6, 0, Math.PI * 2);
-        ctx.fill();
+        this.drawDrapedGhost(ctx, {
+          seed: 3.9,
+          scale: 1.2,
+          topColor: '#fee2e2',
+          midColor: '#ef4444',
+          bottomColor: '#991b1b',
+          outlineColor: '#2a0606',
+          auraColor: 'rgba(239, 68, 68, 0.42)',
+          eyeColor: '#140303',
+          pupilColor: '#fef2f2',
+          screamMouth: true
+        }, state.elapsed * 1.4);
       } else if (e.type === 'shadow') {
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
-        ctx.shadowColor = e.burning ? '#38bdf8' : '#000';
-        ctx.shadowBlur = 14;
-        ctx.beginPath();
-        ctx.arc(0, 0, 18, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = e.burning ? '#38bdf8' : '#dc2626';
-        ctx.beginPath();
-        ctx.arc(-4, -2, 2.5, 0, Math.PI * 2);
-        ctx.arc(4, -2, 2.5, 0, Math.PI * 2);
-        ctx.fill();
+        this.drawDrapedGhost(ctx, {
+          seed: 5.1,
+          scale: 1.22,
+          topColor: '#475569',
+          midColor: '#1e293b',
+          bottomColor: '#020617',
+          outlineColor: e.burning ? '#38bdf8' : '#000000',
+          foldColor: e.burning ? 'rgba(56, 189, 248, 0.6)' : 'rgba(148, 163, 184, 0.35)',
+          auraColor: e.burning ? 'rgba(56, 189, 248, 0.45)' : 'rgba(220, 38, 38, 0.28)',
+          eyeColor: '#000000',
+          pupilColor: e.burning ? '#38bdf8' : '#ef4444'
+        }, state.elapsed * 1.2);
       } else if (e.type === 'phantom_conductor') {
         const phaseColor = state.bossPhase === 3 ? '#ef4444' : state.bossPhase === 2 ? '#f97316' : '#eab308';
-        ctx.fillStyle = `${phaseColor}33`;
-        ctx.beginPath();
-        ctx.arc(0, 0, 30, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#111827';
-        ctx.strokeStyle = phaseColor;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(0, 0, 19, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        // Conductor cap & glowing eyes
-        ctx.fillStyle = phaseColor;
-        ctx.fillRect(-10, -14, 20, 6);
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(-6, -2, 4, 4);
-        ctx.fillRect(2, -2, 4, 4);
         if (e.dashTelegraph > 0) {
           ctx.strokeStyle = '#ef4444';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.arc(0, 0, 36, 0, Math.PI * 2);
+          ctx.arc(0, 0, 42, 0, Math.PI * 2);
           ctx.stroke();
         }
+        this.drawDrapedGhost(ctx, {
+          seed: 0.9,
+          scale: 1.45,
+          topColor: '#94a3b8',
+          midColor: '#334155',
+          bottomColor: '#0f172a',
+          outlineColor: phaseColor,
+          foldColor: `${phaseColor}99`,
+          auraColor: `${phaseColor}55`,
+          eyeColor: '#020617',
+          pupilColor: phaseColor,
+          conductorCap: true,
+          capTrim: phaseColor
+        }, state.elapsed * 1.1);
       }
 
       ctx.restore();
