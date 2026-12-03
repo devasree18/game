@@ -36,6 +36,7 @@
         completedLevels: [],
         evidenceIds: [],
         endingsUnlocked: [],
+        playerCharacter: 'survivor',
         audio: { master: 0.8, music: 0.7, sfx: 0.85, muted: false },
         showTouch: this.showTouch
       };
@@ -70,6 +71,23 @@
     refreshMenuStats() {
       const countEl = document.getElementById('menu-evidence-count');
       if (countEl) countEl.textContent = String(this.saveData.evidenceIds.length);
+      this.syncCharacterButtons();
+    }
+
+    syncCharacterButtons() {
+      const current = this.saveData.playerCharacter || 'survivor';
+      document.querySelectorAll('.char-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.char === current);
+      });
+    }
+
+    setPlayerCharacter(charId) {
+      this.saveData.playerCharacter = charId;
+      if (this.state && this.state.player) {
+        this.state.player.character = charId;
+      }
+      this.syncCharacterButtons();
+      this.persistSave();
     }
 
     syncSettingsUI() {
@@ -328,6 +346,15 @@
       document.getElementById('touch-interact').onclick = () => this.handleInteractPress();
       document.getElementById('touch-flashlight').onclick = () => this.toggleFlashlight();
       document.getElementById('touch-special').onclick = () => this.handleSpecialAction();
+
+      // Character Selector Buttons (Menu + Intro)
+      document.querySelectorAll('.char-btn').forEach((btn) => {
+        btn.onclick = () => {
+          window.GhostTrain.audio.init();
+          window.GhostTrain.audio.playPickup();
+          this.setPlayerCharacter(btn.dataset.char);
+        };
+      });
     }
 
     bindInputs() {
@@ -483,6 +510,7 @@
           vx: 0,
           vy: 0,
           angle: 0,
+          character: this.saveData.playerCharacter || 'survivor',
           health: 100,
           maxHealth: 100,
           battery: 100,
