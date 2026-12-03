@@ -127,33 +127,32 @@
 
       const TILE = window.GhostTrain.TILE;
       const pCol = state.player.x / TILE;
+      state.loopSigilsDone = state.loopSigilsDone || {};
 
-      // Check sigils in order
+      // Check seals in ANY order; once green, they stay permanently green!
       for (const sigil of lp.sigils) {
+        if (state.loopSigilsDone[sigil.index]) continue;
         const sx = sigil.col * TILE;
         const sy = sigil.row * TILE;
         const dist = Math.hypot(state.player.x - sx, state.player.y - sy);
-        if (dist < 30) {
-          if (state.loopStep === sigil.index) {
-            if (state.reality === sigil.requiredReality) {
-              state.loopStep++;
-              window.GhostTrain.audio.playPickup();
-              if (state.loopStep >= lp.sigils.length) {
-                state.loopBroken = true;
-                window.GhostTrain.audio.playClockChime();
-                callbacks.toast('The Endless Corridor shatters! The path to the Clock Parlor is open.');
-                window.GhostTrain.vfx.triggerShake(7, 0.35);
-              } else {
-                const nextSigil = lp.sigils[state.loopStep];
-                callbacks.toast(`Sigil aligned! Next: ${nextSigil.label}`);
-              }
+        if (dist < 46) {
+          if (state.reality === sigil.requiredReality) {
+            state.loopSigilsDone[sigil.index] = true;
+            state.loopStep = Object.keys(state.loopSigilsDone).length;
+            window.GhostTrain.audio.playPickup();
+            if (state.loopStep >= lp.sigils.length) {
+              state.loopBroken = true;
+              window.GhostTrain.audio.playClockChime();
+              callbacks.toast('The Endless Corridor shatters! Walk straight ahead to the Clock Parlor!');
+              window.GhostTrain.vfx.triggerShake(7, 0.35);
             } else {
-              // Wrong reality resets step quietly with hint
-              if (state.loopToastCooldown <= 0) {
-                state.loopToastCooldown = 2.0;
-                callbacks.toast(`Wrong reality for ${sigil.label}! Press Space to shift.`);
-              }
+              const remaining = lp.sigils.find((s) => !state.loopSigilsDone[s.index]);
+              callbacks.toast(`${sigil.label} lit! Now shift (Space) & step on ${remaining.label}!`);
             }
+          } else if (state.loopToastCooldown <= 0) {
+            state.loopToastCooldown = 1.6;
+            const need = sigil.requiredReality.toUpperCase();
+            callbacks.toast(`Press SPACE here to shift to ${need} reality for ${sigil.label}!`);
           }
         }
       }
@@ -161,10 +160,9 @@
       // Loop trap trigger if player reaches end of corridor without breaking loop
       if (pCol >= lp.triggerCol && !state.loopBroken) {
         state.player.x = lp.resetCol * TILE;
-        state.loopStep = 0;
         window.GhostTrain.audio.playRealityShift(true);
         callbacks.flashReality();
-        callbacks.toast('The Endless Corridor loops back! Step on SUN (Normal) -> MOON (Haunted) -> SUN (Normal).');
+        callbacks.toast('Corridor looped! Light both seals: SUN (Normal) & MOON (Haunted).');
       }
     }
 

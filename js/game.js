@@ -1237,7 +1237,7 @@
           : `Find Ticket Fragments (${s.ticketsCollected}/3) • Avoid making loud sounds`;
       } else if (cfg.id === 2) {
         if (!s.hasHandMirror) obj = 'Pick up the Cracked Hand Mirror in the foyer [E]';
-        else if (!s.loopBroken) obj = 'Break the Endless Loop: SUN (Normal) -> MOON (Haunted) -> SUN (Normal)';
+        else if (!s.loopBroken) obj = 'Light both Endless Hall seals: SUN (Normal) & MOON (Haunted via Space)';
         else if (!s.hasKey) obj = 'Check Mirrors & set the Grandfather Clock to unlock the Hidden Train Key';
         else obj = 'Train Key acquired! Unlock the Exit Door [E]';
       } else if (cfg.id === 3) {
