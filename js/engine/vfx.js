@@ -881,6 +881,12 @@
       for (const it of state.items) {
         if (!it.collected) cutLandmarkGlow(it.col * TILE, it.row * TILE, 42, 0.55);
       }
+      // Subtle ghostly shimmer around visible enemies so 👻 silhouettes pop in dark rooms
+      for (const e of state.enemies) {
+        if (e.vanished) continue;
+        if (e.activeReality && e.activeReality !== state.reality) continue;
+        cutLandmarkGlow(e.x, e.y, 46, 0.48);
+      }
 
       // Active Flashlight Cone (Level 3 & 4)
       if (state.levelConfig.hasFlashlight && state.player.flashlightOn && state.player.battery > 0) {
