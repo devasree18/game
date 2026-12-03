@@ -126,6 +126,17 @@
         <h1 class="game-logo">GHOST TRAIN</h1>
         <p class="game-tagline">No driver. No station. Four nightmares bound to iron rails.</p>
 
+        <div class="character-picker-box">
+          <div class="picker-label">CHOOSE YOUR CHARACTER</div>
+          <div class="character-grid" id="menu-character-grid">
+            <button type="button" class="char-btn" data-char="mouse">🐭<span>Mouse</span></button>
+            <button type="button" class="char-btn" data-char="bunny">🐰<span>Bunny</span></button>
+            <button type="button" class="char-btn" data-char="cat">🐈‍⬛<span>Cat</span></button>
+            <button type="button" class="char-btn" data-char="fox">🦊<span>Fox</span></button>
+            <button type="button" class="char-btn active" data-char="survivor">🕵️<span>Survivor</span></button>
+          </div>
+        </div>
+
         <div class="menu-buttons">
           <button id="btn-start-game" class="primary-btn">BOARD THE TRAIN (NEW / CONTINUE)</button>
           <button id="btn-level-select" class="secondary-btn">SELECT CHAPTER (4 LEVELS)</button>
@@ -166,6 +177,16 @@
         </div>
         <div class="intro-objective">
           <strong>OBJECTIVE:</strong> <span id="intro-objective-text"></span>
+        </div>
+        <div class="character-picker-box compact">
+          <div class="picker-label">PLAYING AS</div>
+          <div class="character-grid" id="intro-character-grid">
+            <button type="button" class="char-btn" data-char="mouse">🐭<span>Mouse</span></button>
+            <button type="button" class="char-btn" data-char="bunny">🐰<span>Bunny</span></button>
+            <button type="button" class="char-btn" data-char="cat">🐈‍⬛<span>Cat</span></button>
+            <button type="button" class="char-btn" data-char="fox">🦊<span>Fox</span></button>
+            <button type="button" class="char-btn active" data-char="survivor">🕵️<span>Survivor</span></button>
+          </div>
         </div>
         <div class="modal-actions">
           <button id="btn-begin-level" class="primary-btn">ENTER CARRIAGE</button>
@@ -262,6 +283,17 @@
       <div class="modal-card">
         <h2>GAME PAUSED</h2>
         <p class="modal-sub" id="pause-level-label">Level 1: The Silent Passenger</p>
+        <div class="character-picker-box compact">
+          <div class="picker-label">SWITCH CHARACTER</div>
+          <div class="character-grid" id="pause-character-grid">
+            <button type="button" class="char-btn" data-char="mouse">🐭<span>Mouse</span></button>
+            <button type="button" class="char-btn" data-char="bunny">🐰<span>Bunny</span></button>
+            <button type="button" class="char-btn" data-char="cat">🐈‍⬛<span>Cat</span></button>
+            <button type="button" class="char-btn" data-char="fox">🦊<span>Fox</span></button>
+            <button type="button" class="char-btn active" data-char="survivor">🕵️<span>Survivor</span></button>
+          </div>
+        </div>
+
         <div class="menu-buttons">
           <button id="btn-resume" class="primary-btn">RESUME</button>
           <button id="btn-pause-restart" class="secondary-btn">RESTART CHAPTER</button>
