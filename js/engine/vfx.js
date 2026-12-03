@@ -5,7 +5,11 @@
     constructor() {
       this.lightCanvas = document.createElement('canvas');
       this.lightCtx = this.lightCanvas.getContext('2d');
+      this.mapCacheCanvas = document.createElement('canvas');
+      this.mapCacheCtx = this.mapCacheCanvas.getContext('2d');
+      this.mapCacheKey = '';
       this.particles = [];
+      this.ghostWisps = [];
       this.scrollOffset = 0;
       this.shakeTime = 0;
       this.shakeMag = 0;
@@ -13,6 +17,8 @@
     }
 
     initLevel(levelCfg) {
+      this.mapCacheKey = '';
+      this.ghostWisps = [];
       this.particles = [];
       for (let i = 0; i < 42; i++) {
         this.particles.push({
@@ -177,12 +183,30 @@
 
     drawTrainMap(ctx, state) {
       const TILE = window.GhostTrain.TILE;
-      const isHaunted = state.reality === 'haunted';
-      const levelId = state.levelConfig.id;
+      const worldW = state.cols * TILE;
+      const worldH = state.rows * TILE;
+      const cacheKey = `${state.levelConfig.id}|${state.reality}|${state.vaultUnlocked}|${state.exitUnlocked}`;
 
       // Train undercarriage shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.65)';
-      ctx.fillRect(-10, -10, state.cols * TILE + 20, state.rows * TILE + 20);
+      ctx.fillStyle = 'rgba(0,0,0,0.68)';
+      ctx.fillRect(-10, -10, worldW + 20, worldH + 20);
+
+      if (this.mapCacheKey !== cacheKey) {
+        this.mapCacheKey = cacheKey;
+        if (this.mapCacheCanvas.width !== worldW || this.mapCacheCanvas.height !== worldH) {
+          this.mapCacheCanvas.width = worldW;
+          this.mapCacheCanvas.height = worldH;
+        }
+        this.renderStaticMapToCache(this.mapCacheCtx, state);
+      }
+      ctx.drawImage(this.mapCacheCanvas, 0, 0);
+    }
+
+    renderStaticMapToCache(ctx, state) {
+      const TILE = window.GhostTrain.TILE;
+      const isHaunted = state.reality === 'haunted';
+      const levelId = state.levelConfig.id;
+      ctx.clearRect(0, 0, state.cols * TILE, state.rows * TILE);
 
       for (let r = 0; r < state.rows; r++) {
         for (let c = 0; c < state.cols; c++) {
@@ -190,52 +214,71 @@
           const x = c * TILE;
           const y = r * TILE;
 
-          // Base floor
+          // Richer floor planks
           if (isHaunted) {
-            ctx.fillStyle = (c + r) % 2 === 0 ? '#111b29' : '#0d1522';
+            ctx.fillStyle = (c + r) % 2 === 0 ? '#111d2e' : '#0c1624';
           } else if (levelId === 3) {
-            ctx.fillStyle = (c + r) % 2 === 0 ? '#181417' : '#130f12';
+            ctx.fillStyle = (c + r) % 2 === 0 ? '#1b1418' : '#140f12';
           } else if (levelId === 4) {
-            ctx.fillStyle = (c + r) % 2 === 0 ? '#191a20' : '#14151a';
+            ctx.fillStyle = (c + r) % 2 === 0 ? '#1a1c24' : '#14151c';
           } else {
-            ctx.fillStyle = (c + r) % 2 === 0 ? '#1b1613' : '#16120f';
+            ctx.fillStyle = (c + r) % 2 === 0 ? '#201813' : '#19130f';
           }
           ctx.fillRect(x, y, TILE, TILE);
 
-          // Subtle floor plank lines
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+          // Floorboard grain lines
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
           ctx.lineWidth = 1;
           ctx.strokeRect(x, y, TILE, TILE);
+          ctx.beginPath();
+          ctx.moveTo(x, y + TILE * 0.5);
+          ctx.lineTo(x + TILE, y + TILE * 0.5);
+          ctx.stroke();
 
           if (ch === '#') {
-            ctx.fillStyle = isHaunted ? '#1e293b' : '#262933';
+            ctx.fillStyle = isHaunted ? '#1b283c' : '#252833';
             ctx.fillRect(x, y, TILE, TILE);
-            ctx.fillStyle = 'rgba(0,0,0,0.35)';
-            ctx.fillRect(x + 3, y + 3, TILE - 6, TILE - 6);
-            ctx.strokeStyle = isHaunted ? 'rgba(56, 189, 248, 0.25)' : 'rgba(148, 163, 184, 0.16)';
+            ctx.fillStyle = 'rgba(0,0,0,0.38)';
+            ctx.fillRect(x + 4, y + 4, TILE - 8, TILE - 8);
+            ctx.strokeStyle = isHaunted ? 'rgba(56, 189, 248, 0.3)' : 'rgba(148, 163, 184, 0.2)';
             ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+            // Rivet highlights
+            ctx.fillStyle = 'rgba(255,255,255,0.1)';
+            ctx.fillRect(x + 6, y + 6, 3, 3);
+            ctx.fillRect(x + TILE - 9, y + TILE - 9, 3, 3);
           } else if (ch === 'W') {
             ctx.fillStyle = '#1d222b';
             ctx.fillRect(x, y, TILE, TILE);
-            ctx.fillStyle = levelId === 3 ? 'rgba(220, 38, 38, 0.35)' : 'rgba(125, 211, 252, 0.24)';
-            ctx.fillRect(x + 6, y + 10, TILE - 12, TILE - 20);
-            // Cracked glass line
-            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+            ctx.fillStyle = levelId === 3 ? 'rgba(220, 38, 38, 0.38)' : 'rgba(125, 211, 252, 0.28)';
+            ctx.fillRect(x + 5, y + 9, TILE - 10, TILE - 18);
+            ctx.strokeStyle = 'rgba(255,255,255,0.5)';
             ctx.beginPath();
             ctx.moveTo(x + 8, y + 12);
             ctx.lineTo(x + 24, y + 26);
             ctx.lineTo(x + 36, y + 18);
             ctx.stroke();
           } else if (ch === 'S') {
-            ctx.fillStyle = isHaunted ? '#1e3a5f' : '#581c24';
-            ctx.fillRect(x + 5, y + 6, TILE - 10, TILE - 12);
-            ctx.fillStyle = 'rgba(255,255,255,0.08)';
-            ctx.fillRect(x + 8, y + 9, TILE - 16, 8);
+            // Plush train seat with headrest & armrests
+            ctx.fillStyle = isHaunted ? '#1e3a5f' : '#631d26';
+            ctx.beginPath();
+            ctx.roundRect(x + 5, y + 6, TILE - 10, TILE - 12, 5);
+            ctx.fill();
+            ctx.fillStyle = isHaunted ? '#2c5282' : '#7f2430';
+            ctx.fillRect(x + 8, y + 8, TILE - 16, 9);
+            ctx.fillStyle = 'rgba(255,255,255,0.12)';
+            ctx.fillRect(x + 5, y + 10, 4, TILE - 20);
+            ctx.fillRect(x + TILE - 9, y + 10, 4, TILE - 20);
           } else if (ch === 'L') {
-            ctx.fillStyle = '#4a3520';
-            ctx.fillRect(x + 6, y + 8, TILE - 12, TILE - 16);
+            // Strapped vintage luggage trunk
+            ctx.fillStyle = '#523820';
+            ctx.beginPath();
+            ctx.roundRect(x + 6, y + 8, TILE - 12, TILE - 16, 4);
+            ctx.fill();
             ctx.strokeStyle = '#926c3d';
             ctx.strokeRect(x + 6, y + 8, TILE - 12, TILE - 16);
+            ctx.fillStyle = '#ca8a04';
+            ctx.fillRect(x + 12, y + 8, 4, TILE - 16);
+            ctx.fillRect(x + TILE - 16, y + 8, 4, TILE - 16);
           } else if (ch === 'A') {
             if (!isHaunted) {
               ctx.fillStyle = '#5c3c1e';
