@@ -278,6 +278,13 @@
       this.playTone(260, 0.4, 'sine', 0.09, 175);
     }
 
+    playHorrorStinger() {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      this.playTone(622.25, 0.55, 'sawtooth', 0.12, 587.33);
+      this.playTone(440, 0.55, 'sawtooth', 0.11, 415.3);
+      this.playNoiseBurst(0.32, 1600, 0.14, 'highpass');
+    }
+
     playScreamerShriek() {
       this.playTone(920, 0.65, 'sawtooth', 0.26, 380);
       this.playTone(1340, 0.6, 'square', 0.14, 620);

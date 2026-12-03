@@ -186,7 +186,11 @@
         }
 
         // Stalker lunges if player stops moving for too long
+        const wasLunging = e.lunging;
         e.lunging = !p.hidden && p.idleTime > 1.75;
+        if (e.lunging && !wasLunging) {
+          audio.playHorrorStinger();
+        }
         if (p.hidden) {
           const wp = e.waypoints[e.wpIndex];
           if (wp) {
@@ -225,6 +229,7 @@
           }
         } else if ((sees || lit || alerted) && e.shriekCooldown <= 0 && !p.hidden) {
           e.chargingShriek = 0.7;
+          audio.playHorrorStinger();
           callbacks.toast('The Screamer inhales — take cover!');
         } else if (sees) {
           moveTowards(state, e, p.x, p.y, 112, edt);
