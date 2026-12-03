@@ -16,6 +16,7 @@
       this.isAmbienceRunning = false;
       this.trainTimer = null;
       this.heartbeatTimer = null;
+      this.spookyTimer = null;
       this.droneNodes = [];
       this.currentLevel = 1;
       this.tension = 0; // 0..1
@@ -111,6 +112,20 @@
         this.heartbeatTimer = setTimeout(scheduleHeartbeat, beatGap);
       };
       scheduleHeartbeat();
+
+      // Random chilling horror events: ghost moans, distant train whistles, cabin creaks
+      const scheduleSpooky = () => {
+        if (!this.isAmbienceRunning) return;
+        if (this.ctx && this.ctx.state === 'running') {
+          const r = Math.random();
+          if (r < 0.45) this.playGhostMoan(0.5 + this.tension * 0.5);
+          else if (r < 0.75) this.playCabinCreak();
+          else this.playDistantWhistle();
+        }
+        const nextDelay = 5200 + Math.random() * 4800;
+        this.spookyTimer = setTimeout(scheduleSpooky, nextDelay);
+      };
+      this.spookyTimer = setTimeout(scheduleSpooky, 2600);
     }
 
     stopAmbience() {
@@ -122,6 +137,10 @@
       if (this.heartbeatTimer) {
         clearTimeout(this.heartbeatTimer);
         this.heartbeatTimer = null;
+      }
+      if (this.spookyTimer) {
+        clearTimeout(this.spookyTimer);
+        this.spookyTimer = null;
       }
       this.droneNodes.forEach(({ osc }) => {
         try { osc.stop(); } catch (_) {}
@@ -333,6 +352,31 @@
       const vol = 0.1 + intensity * 0.14;
       this.playTone(62, 0.11, 'sine', vol, 32);
       setTimeout(() => this.playTone(54, 0.13, 'sine', vol * 0.8, 28), 165);
+    }
+
+    playDistantWhistle() {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      [311.13, 370.0, 466.16].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.linearRampToValueAtTime(freq * 0.96, t + 1.4);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(i === 0 ? 0.055 : 0.035, t + 0.25);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
+        osc.connect(gain);
+        gain.connect(this.musicGain);
+        osc.start(t);
+        osc.stop(t + 1.5);
+      });
+    }
+
+    playCabinCreak() {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      this.playTone(135, 0.65, 'sawtooth', 0.06, 88);
+      this.playNoiseBurst(0.45, 620, 0.05, 'bandpass');
     }
 
     playHorrorStinger() {
