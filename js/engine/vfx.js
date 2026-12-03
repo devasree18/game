@@ -1,0 +1,878 @@
+(function () {
+  window.GhostTrain = window.GhostTrain || {};
+
+  class VFXRenderer {
+    constructor() {
+      this.lightCanvas = document.createElement('canvas');
+      this.lightCtx = this.lightCanvas.getContext('2d');
+      this.particles = [];
+      this.scrollOffset = 0;
+      this.shakeTime = 0;
+      this.shakeMag = 0;
+      this.lightningAlpha = 0;
+    }
+
+    initLevel(levelCfg) {
+      this.particles = [];
+      for (let i = 0; i < 42; i++) {
+        this.particles.push({
+          x: Math.random() * levelCfg.cols * window.GhostTrain.TILE,
+          y: Math.random() * levelCfg.rows * window.GhostTrain.TILE,
+          vx: -14 - Math.random() * 24,
+          vy: (Math.random() - 0.5) * 10,
+          size: 1.5 + Math.random() * 2.5,
+          alpha: 0.12 + Math.random() * 0.25
+        });
+      }
+      this.shakeTime = 0;
+      this.shakeMag = 0;
+      this.lightningAlpha = 0;
+    }
+
+    triggerShake(mag = 8, duration = 0.28) {
+      this.shakeMag = Math.max(this.shakeMag, mag);
+      this.shakeTime = Math.max(this.shakeTime, duration);
+    }
+
+    update(dt, state) {
+      const timeScale = state.timeFrozen ? 0.08 : state.timeSlowed ? 0.4 : 1;
+      this.scrollOffset = (this.scrollOffset + dt * 260 * timeScale) % 400;
+
+      if (this.shakeTime > 0) {
+        this.shakeTime = Math.max(0, this.shakeTime - dt);
+        if (this.shakeTime === 0) this.shakeMag = 0;
+      }
+
+      if (state.levelConfig.exteriorTheme === 'storm' && Math.random() < dt * 0.35) {
+        this.lightningAlpha = 0.75;
+      }
+      if (this.lightningAlpha > 0) {
+        this.lightningAlpha = Math.max(0, this.lightningAlpha - dt * 2.4);
+      }
+
+      const w = state.cols * window.GhostTrain.TILE;
+      const h = state.rows * window.GhostTrain.TILE;
+      for (const p of this.particles) {
+        p.x += p.vx * dt * timeScale;
+        p.y += p.vy * dt * timeScale;
+        if (p.x < 0) p.x += w;
+        if (p.y < 0) p.y += h;
+        if (p.y > h) p.y -= h;
+      }
+    }
+
+    render(ctx, canvas, state) {
+      const TILE = window.GhostTrain.TILE;
+      const vw = canvas.width;
+      const vh = canvas.height;
+      const worldW = state.cols * TILE;
+      const worldH = state.rows * TILE;
+
+      // Camera tracks player smoothly, clamped cleanly
+      let camX = state.player.x - vw / 2;
+      let camY = state.player.y - vh / 2;
+      if (worldW <= vw) {
+        camX = (worldW - vw) / 2;
+      } else {
+        camX = Math.max(-40, Math.min(worldW - vw + 40, camX));
+      }
+      if (worldH <= vh) {
+        camY = (worldH - vh) / 2;
+      } else {
+        camY = Math.max(-40, Math.min(worldH - vh + 40, camY));
+      }
+
+      // Screen shake
+      let sx = 0;
+      let sy = 0;
+      if (this.shakeTime > 0) {
+        sx = (Math.random() * 2 - 1) * this.shakeMag;
+        sy = (Math.random() * 2 - 1) * this.shakeMag;
+      }
+
+      ctx.save();
+      this.drawExteriorBackdrop(ctx, vw, vh, state);
+
+      ctx.translate(Math.round(-camX + sx), Math.round(-camY + sy));
+
+      // Floor & Train Interior
+      this.drawTrainMap(ctx, state);
+      this.drawLoopSigils(ctx, state);
+      this.drawHidingSpots(ctx, state);
+      this.drawNoiseTraps(ctx, state);
+      this.drawMirrorsAndClock(ctx, state);
+      this.drawPanelsAndStations(ctx, state);
+      this.drawItems(ctx, state);
+      this.drawHazards(ctx, state);
+      this.drawSoundWaves(ctx, state);
+      this.drawProjectilesAndBeams(ctx, state);
+      this.drawReverseTrail(ctx, state);
+      this.drawEnemies(ctx, state);
+      this.drawPlayer(ctx, state);
+      this.drawParticles(ctx);
+
+      ctx.restore();
+
+      // Dynamic Lighting & Fog Overlay
+      this.drawLighting(ctx, vw, vh, camX - sx, camY - sy, state);
+
+      if (this.lightningAlpha > 0.02) {
+        ctx.fillStyle = `rgba(210, 230, 255, ${this.lightningAlpha * 0.25})`;
+        ctx.fillRect(0, 0, vw, vh);
+      }
+    }
+
+    drawExteriorBackdrop(ctx, vw, vh, state) {
+      const theme = state.levelConfig.exteriorTheme;
+      const grad = ctx.createLinearGradient(0, 0, 0, vh);
+      if (theme === 'bloodmoon') {
+        grad.addColorStop(0, '#1c050a');
+        grad.addColorStop(0.5, '#0c0408');
+        grad.addColorStop(1, '#18060c');
+      } else if (theme === 'storm') {
+        grad.addColorStop(0, '#070b14');
+        grad.addColorStop(0.5, '#05070d');
+        grad.addColorStop(1, '#0b101b');
+      } else {
+        grad.addColorStop(0, '#05070c');
+        grad.addColorStop(1, '#0b1018');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, vw, vh);
+
+      if (theme === 'bloodmoon') {
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
+        ctx.beginPath();
+        ctx.arc(vw * 0.82, 95, 58, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
+        ctx.beginPath();
+        ctx.arc(vw * 0.82, 95, 38, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Passing railway ties & ghostly poles
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.09)';
+      ctx.lineWidth = 3;
+      const offset = this.scrollOffset % 100;
+      for (let x = -offset; x < vw + 100; x += 100) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x - 18, vh);
+        ctx.stroke();
+      }
+
+      if (theme === 'rain' || theme === 'storm') {
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.14)';
+        ctx.lineWidth = 1;
+        const rOff = (this.scrollOffset * 1.4) % 90;
+        for (let x = -rOff; x < vw + 90; x += 45) {
+          ctx.beginPath();
+          ctx.moveTo(x, 10);
+          ctx.lineTo(x - 24, 90);
+          ctx.stroke();
+        }
+      }
+    }
+
+    drawTrainMap(ctx, state) {
+      const TILE = window.GhostTrain.TILE;
+      const isHaunted = state.reality === 'haunted';
+      const levelId = state.levelConfig.id;
+
+      // Train undercarriage shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillRect(-10, -10, state.cols * TILE + 20, state.rows * TILE + 20);
+
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          const ch = state.map[r][c];
+          const x = c * TILE;
+          const y = r * TILE;
+
+          // Base floor
+          if (isHaunted) {
+            ctx.fillStyle = (c + r) % 2 === 0 ? '#111b29' : '#0d1522';
+          } else if (levelId === 3) {
+            ctx.fillStyle = (c + r) % 2 === 0 ? '#181417' : '#130f12';
+          } else if (levelId === 4) {
+            ctx.fillStyle = (c + r) % 2 === 0 ? '#191a20' : '#14151a';
+          } else {
+            ctx.fillStyle = (c + r) % 2 === 0 ? '#1b1613' : '#16120f';
+          }
+          ctx.fillRect(x, y, TILE, TILE);
+
+          // Subtle floor plank lines
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x, y, TILE, TILE);
+
+          if (ch === '#') {
+            ctx.fillStyle = isHaunted ? '#1e293b' : '#262933';
+            ctx.fillRect(x, y, TILE, TILE);
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.fillRect(x + 3, y + 3, TILE - 6, TILE - 6);
+            ctx.strokeStyle = isHaunted ? 'rgba(56, 189, 248, 0.25)' : 'rgba(148, 163, 184, 0.16)';
+            ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+          } else if (ch === 'W') {
+            ctx.fillStyle = '#1d222b';
+            ctx.fillRect(x, y, TILE, TILE);
+            ctx.fillStyle = levelId === 3 ? 'rgba(220, 38, 38, 0.35)' : 'rgba(125, 211, 252, 0.24)';
+            ctx.fillRect(x + 6, y + 10, TILE - 12, TILE - 20);
+            // Cracked glass line
+            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+            ctx.beginPath();
+            ctx.moveTo(x + 8, y + 12);
+            ctx.lineTo(x + 24, y + 26);
+            ctx.lineTo(x + 36, y + 18);
+            ctx.stroke();
+          } else if (ch === 'S') {
+            ctx.fillStyle = isHaunted ? '#1e3a5f' : '#581c24';
+            ctx.fillRect(x + 5, y + 6, TILE - 10, TILE - 12);
+            ctx.fillStyle = 'rgba(255,255,255,0.08)';
+            ctx.fillRect(x + 8, y + 9, TILE - 16, 8);
+          } else if (ch === 'L') {
+            ctx.fillStyle = '#4a3520';
+            ctx.fillRect(x + 6, y + 8, TILE - 12, TILE - 16);
+            ctx.strokeStyle = '#926c3d';
+            ctx.strokeRect(x + 6, y + 8, TILE - 12, TILE - 16);
+          } else if (ch === 'A') {
+            if (!isHaunted) {
+              ctx.fillStyle = '#5c3c1e';
+              ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+              ctx.strokeStyle = '#f59e0b';
+              ctx.strokeRect(x + 4, y + 4, TILE - 8, TILE - 8);
+            } else {
+              ctx.strokeStyle = 'rgba(245, 158, 11, 0.25)';
+              ctx.setLineDash([4, 4]);
+              ctx.strokeRect(x + 4, y + 4, TILE - 8, TILE - 8);
+              ctx.setLineDash([]);
+            }
+          } else if (ch === 'B') {
+            if (isHaunted) {
+              ctx.fillStyle = '#164e63';
+              ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+              ctx.strokeStyle = '#38bdf8';
+              ctx.strokeRect(x + 4, y + 4, TILE - 8, TILE - 8);
+            } else {
+              ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+              ctx.setLineDash([4, 4]);
+              ctx.strokeRect(x + 4, y + 4, TILE - 8, TILE - 8);
+              ctx.setLineDash([]);
+            }
+          } else if (ch === 'V') {
+            if (!state.vaultUnlocked) {
+              ctx.fillStyle = '#450a0a';
+              ctx.fillRect(x, y, TILE, TILE);
+              ctx.strokeStyle = '#ef4444';
+              ctx.lineWidth = 2;
+              ctx.strokeRect(x + 4, y + 4, TILE - 8, TILE - 8);
+              ctx.fillStyle = '#fca5a5';
+              ctx.font = 'bold 10px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('VAULT', x + TILE / 2, y + TILE / 2 + 4);
+            } else {
+              ctx.fillStyle = 'rgba(34, 197, 94, 0.14)';
+              ctx.fillRect(x, y, TILE, TILE);
+            }
+          } else if (ch === 'D') {
+            ctx.fillStyle = state.exitUnlocked ? '#14532d' : '#451a03';
+            ctx.fillRect(x, y, TILE, TILE);
+            ctx.strokeStyle = state.exitUnlocked ? '#4ade80' : '#f59e0b';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(x + 4, y + 4, TILE - 8, TILE - 8);
+            ctx.fillStyle = state.exitUnlocked ? '#bbf7d0' : '#fde68a';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(state.exitUnlocked ? 'EXIT' : 'LOCK', x + TILE / 2, y + TILE / 2 + 4);
+          }
+        }
+      }
+    }
+
+    drawLoopSigils(ctx, state) {
+      if (!state.loopPuzzle) return;
+      const TILE = window.GhostTrain.TILE;
+      const lp = state.loopPuzzle;
+      for (const sigil of lp.sigils) {
+        const x = sigil.col * TILE;
+        const y = sigil.row * TILE;
+        const done = state.loopStep > sigil.index || state.loopBroken;
+        const isSun = sigil.requiredReality === 'normal';
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, 18, 0, Math.PI * 2);
+        ctx.fillStyle = done
+          ? 'rgba(34, 197, 94, 0.25)'
+          : isSun
+          ? 'rgba(245, 158, 11, 0.18)'
+          : 'rgba(56, 189, 248, 0.2)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = done ? '#4ade80' : isSun ? '#fbbf24' : '#38bdf8';
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(isSun ? 'SUN' : 'MOON', x, y + 4);
+        ctx.restore();
+      }
+    }
+
+    drawHidingSpots(ctx, state) {
+      const TILE = window.GhostTrain.TILE;
+      for (const h of state.hidingSpots) {
+        const x = h.col * TILE;
+        const y = h.row * TILE;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
+        ctx.fillStyle = 'rgba(20, 83, 45, 0.28)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(x - 16, y - 16, 32, 32, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#86efac';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('HIDE', x, y + 3);
+        ctx.restore();
+      }
+    }
+
+    drawNoiseTraps(ctx, state) {
+      const TILE = window.GhostTrain.TILE;
+      for (const t of state.noiseTraps) {
+        const x = t.col * TILE;
+        const y = t.row * TILE;
+        ctx.save();
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.35)';
+        for (let i = 0; i < 5; i++) {
+          const ang = i * 1.2;
+          ctx.beginPath();
+          ctx.moveTo(x + Math.cos(ang) * 4, y + Math.sin(ang) * 4);
+          ctx.lineTo(x + Math.cos(ang) * 11, y + Math.sin(ang) * 9);
+          ctx.lineTo(x + Math.cos(ang + 0.5) * 9, y + Math.sin(ang + 0.5) * 11);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    drawMirrorsAndClock(ctx, state) {
+      const TILE = window.GhostTrain.TILE;
+      for (const m of state.mirrors) {
+        const x = m.col * TILE;
+        const y = m.row * TILE;
+        ctx.save();
+        ctx.fillStyle = state.reality === 'haunted' ? '#38bdf8' : '#e2e8f0';
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(x, y, 13, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('MIR', x, y + 3);
+        ctx.restore();
+      }
+
+      if (state.clockPuzzle) {
+        const cp = state.clockPuzzle;
+        const x = cp.col * TILE;
+        const y = cp.row * TILE;
+        ctx.save();
+        ctx.fillStyle = cp.solved ? '#166534' : '#713f12';
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(x, y, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Hands
+        ctx.strokeStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 5, y - 9);
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 9, y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    drawPanelsAndStations(ctx, state) {
+      const TILE = window.GhostTrain.TILE;
+      for (const p of state.panels) {
+        const x = p.col * TILE;
+        const y = p.row * TILE;
+        ctx.save();
+        ctx.fillStyle = p.powered ? '#14532d' : '#334155';
+        ctx.strokeStyle = p.powered ? '#4ade80' : '#f97316';
+        ctx.lineWidth = 2;
+        ctx.fillRect(x - 14, y - 14, 28, 28);
+        ctx.strokeRect(x - 14, y - 14, 28, 28);
+        ctx.fillStyle = p.powered ? '#4ade80' : '#fb923c';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.powered ? 'ON' : 'PWR', x, y + 3);
+        ctx.restore();
+      }
+
+      for (const st of state.stations) {
+        const x = st.col * TILE;
+        const y = st.row * TILE;
+        ctx.save();
+        const ready = st.number <= state.bossPhase;
+        ctx.fillStyle = st.activated ? '#14532d' : st.fuseTripped ? '#7f1d1d' : ready ? '#1e293b' : '#0f172a';
+        ctx.strokeStyle = st.activated ? '#4ade80' : st.fuseTripped ? '#ef4444' : ready ? '#eab308' : '#475569';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(x - 18, y - 18, 36, 36, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(st.activated ? 'OK' : st.fuseTripped ? 'FUSE' : `ST${st.number}`, x, y + 4);
+        ctx.restore();
+      }
+
+      if (state.secretAltar && state.stationsDone >= 3) {
+        const ax = state.secretAltar.col * TILE;
+        const ay = state.secretAltar.row * TILE;
+        const unlocked = state.totalEvidenceCount >= 4;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(ax, ay, 20, 0, Math.PI * 2);
+        ctx.fillStyle = unlocked ? 'rgba(234, 179, 8, 0.25)' : 'rgba(100, 116, 139, 0.2)';
+        ctx.fill();
+        ctx.strokeStyle = unlocked ? '#fde047' : '#64748b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = unlocked ? '#fef08a' : '#94a3b8';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('TRUTH', ax, ay + 3);
+        ctx.restore();
+      }
+    }
+
+    drawItems(ctx, state) {
+      const TILE = window.GhostTrain.TILE;
+      const t = state.elapsed;
+      for (const item of state.items) {
+        if (item.collected) continue;
+        const x = item.col * TILE;
+        const y = item.row * TILE + Math.sin(t * 3.5 + item.col) * 3;
+        ctx.save();
+
+        let color = '#fde047';
+        let label = '?';
+        if (item.type === 'ticket') { color = '#f59e0b'; label = 'TKT'; }
+        else if (item.type === 'evidence') { color = '#fde047'; label = 'DOC'; }
+        else if (item.type === 'hand_mirror') { color = '#38bdf8'; label = 'MIR'; }
+        else if (item.type === 'key') { color = '#fbbf24'; label = 'KEY'; }
+        else if (item.type === 'battery') { color = '#22d3ee'; label = 'BAT'; }
+        else if (item.type === 'medkit') { color = '#4ade80'; label = '+HP'; }
+
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = color;
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, x, y + 3);
+        ctx.restore();
+      }
+    }
+
+    drawHazards(ctx, state) {
+      for (const h of state.hazards) {
+        ctx.save();
+        if (h.type === 'piston') {
+          ctx.fillStyle = state.timeFrozen ? '#0e7490' : '#475569';
+          ctx.strokeStyle = state.timeFrozen ? '#38bdf8' : '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(h.x - 18, h.y - 18, 36, 36, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = 'bold 9px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(state.timeFrozen ? 'FROZ' : 'CRSH', h.x, h.y + 3);
+        } else if (h.type === 'spark') {
+          ctx.beginPath();
+          ctx.arc(h.x, h.y, 22, 0, Math.PI * 2);
+          ctx.fillStyle = h.active ? 'rgba(56, 189, 248, 0.35)' : 'rgba(56, 189, 248, 0.08)';
+          ctx.fill();
+          ctx.strokeStyle = h.active ? '#7dd3fc' : 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = h.active ? 2.5 : 1;
+          ctx.stroke();
+          if (h.active) {
+            ctx.strokeStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.moveTo(h.x - 12, h.y - 6);
+            ctx.lineTo(h.x + 2, h.y + 4);
+            ctx.lineTo(h.x + 12, h.y - 8);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    drawSoundWaves(ctx, state) {
+      for (const w of state.soundWaves) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, w.currentRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = w.isDecoy
+          ? `rgba(250, 204, 21, ${w.alpha})`
+          : w.loud
+          ? `rgba(239, 68, 68, ${w.alpha})`
+          : `rgba(148, 163, 184, ${w.alpha})`;
+        ctx.lineWidth = w.loud ? 2.5 : 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    drawProjectilesAndBeams(ctx, state) {
+      for (const beam of state.bossBeams) {
+        ctx.save();
+        ctx.strokeStyle = beam.firing ? 'rgba(239, 68, 68, 0.85)' : 'rgba(250, 204, 21, 0.45)';
+        ctx.lineWidth = beam.firing ? 14 : 4;
+        ctx.setLineDash(beam.firing ? [] : [8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(beam.x1, beam.y1);
+        ctx.lineTo(beam.x2, beam.y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const proj of state.projectiles) {
+        ctx.save();
+        ctx.fillStyle = '#fb923c';
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(proj.x, proj.y, proj.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    drawReverseTrail(ctx, state) {
+      if (!state.levelConfig.hasPocketWatch || !state.rewindHistory.length) return;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(234, 179, 8, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      state.rewindHistory.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawEnemies(ctx, state) {
+      for (const e of state.enemies) {
+        if (e.activeReality && e.activeReality !== state.reality) {
+          // Faint ghost silhouette in opposite reality
+          ctx.save();
+          ctx.globalAlpha = 0.18;
+          this.drawSingleEnemy(ctx, e, state);
+          ctx.restore();
+          continue;
+        }
+        if (e.vanished) continue;
+        this.drawSingleEnemy(ctx, e, state);
+      }
+    }
+
+    drawSingleEnemy(ctx, e, state) {
+      const bob = Math.sin(state.elapsed * 4 + e.x * 0.03) * 3;
+      ctx.save();
+      ctx.translate(e.x, e.y + bob);
+
+      if (e.type === 'silent_passenger') {
+        // Coat & porcelain mask
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(0, 0, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(0, -2, 8, 0, Math.PI * 2);
+        ctx.fill();
+        // Alert indicator
+        if (e.alertState === 'investigate') {
+          ctx.fillStyle = '#facc15';
+          ctx.font = 'bold 14px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('?!', 0, -22);
+        }
+      } else if (e.type === 'corridor_wraith') {
+        ctx.fillStyle = e.activeReality === 'haunted' ? 'rgba(56, 189, 248, 0.35)' : 'rgba(245, 158, 11, 0.35)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = e.activeReality === 'haunted' ? '#bae6fd' : '#fde68a';
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (e.type === 'stalker') {
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.2)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Glowing eyes
+        ctx.fillStyle = e.lunging ? '#ef4444' : '#f8fafc';
+        ctx.fillRect(-5, -3, 3, 3);
+        ctx.fillRect(2, -3, 3, 3);
+      } else if (e.type === 'screamer') {
+        if (e.chargingShriek > 0) {
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.75)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 24 + (1 - e.chargingShriek) * 26, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#7f1d1d';
+        ctx.beginPath();
+        ctx.arc(0, 0, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fecaca';
+        ctx.beginPath();
+        ctx.arc(0, 2, 6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (e.type === 'shadow') {
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+        ctx.shadowColor = e.burning ? '#38bdf8' : '#000';
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = e.burning ? '#38bdf8' : '#dc2626';
+        ctx.beginPath();
+        ctx.arc(-4, -2, 2.5, 0, Math.PI * 2);
+        ctx.arc(4, -2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (e.type === 'phantom_conductor') {
+        const phaseColor = state.bossPhase === 3 ? '#ef4444' : state.bossPhase === 2 ? '#f97316' : '#eab308';
+        ctx.fillStyle = `${phaseColor}33`;
+        ctx.beginPath();
+        ctx.arc(0, 0, 30, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#111827';
+        ctx.strokeStyle = phaseColor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 19, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Conductor cap & glowing eyes
+        ctx.fillStyle = phaseColor;
+        ctx.fillRect(-10, -14, 20, 6);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(-6, -2, 4, 4);
+        ctx.fillRect(2, -2, 4, 4);
+        if (e.dashTelegraph > 0) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 36, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    drawPlayer(ctx, state) {
+      const p = state.player;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      if (p.hidden) ctx.globalAlpha = 0.4;
+      if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 16) % 2 === 0) ctx.globalAlpha = 0.55;
+
+      // Facing cone indicator
+      ctx.rotate(p.angle);
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.moveTo(15, 0);
+      ctx.lineTo(6, -6);
+      ctx.lineTo(6, 6);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+
+      // Panel / Station repair progress ring
+      if (state.interactProgress > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * state.interactProgress);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    drawParticles(ctx) {
+      for (const p of this.particles) {
+        ctx.fillStyle = `rgba(226, 232, 240, ${p.alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    drawLighting(ctx, vw, vh, camX, camY, state) {
+      if (this.lightCanvas.width !== vw || this.lightCanvas.height !== vh) {
+        this.lightCanvas.width = vw;
+        this.lightCanvas.height = vh;
+      }
+      const lctx = this.lightCtx;
+      const TILE = window.GhostTrain.TILE;
+      const darkness = state.reality === 'haunted'
+        ? Math.max(0.55, state.levelConfig.ambientDarkness)
+        : state.levelConfig.ambientDarkness;
+
+      lctx.globalCompositeOperation = 'source-over';
+      lctx.clearRect(0, 0, vw, vh);
+      lctx.fillStyle = state.reality === 'haunted'
+        ? `rgba(4, 12, 24, ${darkness})`
+        : `rgba(4, 5, 9, ${darkness})`;
+      lctx.fillRect(0, 0, vw, vh);
+
+      // Cut out lights
+      lctx.globalCompositeOperation = 'destination-out';
+
+      // Soft personal awareness halo
+      const px = state.player.x - camX;
+      const py = state.player.y - camY;
+      const haloR = state.levelConfig.hasFlashlight ? 95 : 155;
+      const haloGrad = lctx.createRadialGradient(px, py, 14, px, py, haloR);
+      haloGrad.addColorStop(0, 'rgba(0,0,0,0.92)');
+      haloGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      lctx.fillStyle = haloGrad;
+      lctx.beginPath();
+      lctx.arc(px, py, haloR, 0, Math.PI * 2);
+      lctx.fill();
+
+      // Flickering ceiling lights
+      for (const fl of state.levelConfig.flickerLights || []) {
+        let on = true;
+        if (fl.flicker) {
+          const wave = Math.sin(state.elapsed * 9 + fl.col * 3) + Math.sin(state.elapsed * 23 + fl.row);
+          if (wave < -1.1) on = false;
+        }
+        if (!on) continue;
+        const lx = fl.col * TILE - camX;
+        const ly = fl.row * TILE - camY;
+        const g = lctx.createRadialGradient(lx, ly, 12, lx, ly, fl.radius);
+        g.addColorStop(0, 'rgba(0,0,0,0.88)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        lctx.fillStyle = g;
+        lctx.beginPath();
+        lctx.arc(lx, ly, fl.radius, 0, Math.PI * 2);
+        lctx.fill();
+      }
+
+      // Subtle emissive cutouts for key landmarks (panels, stations, mirrors, clock, exit, items)
+      const cutLandmarkGlow = (wx, wy, rad = 54, strength = 0.62) => {
+        const lx = wx - camX;
+        const ly = wy - camY;
+        const g = lctx.createRadialGradient(lx, ly, 4, lx, ly, rad);
+        g.addColorStop(0, `rgba(0,0,0,${strength})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        lctx.fillStyle = g;
+        lctx.beginPath();
+        lctx.arc(lx, ly, rad, 0, Math.PI * 2);
+        lctx.fill();
+      };
+
+      for (const pan of state.panels) cutLandmarkGlow(pan.col * TILE, pan.row * TILE, 64, 0.72);
+      for (const st of state.stations) cutLandmarkGlow(st.col * TILE, st.row * TILE, 72, 0.78);
+      for (const m of state.mirrors) cutLandmarkGlow(m.col * TILE, m.row * TILE, 58, 0.65);
+      if (state.clockPuzzle) cutLandmarkGlow(state.clockPuzzle.col * TILE, state.clockPuzzle.row * TILE, 66, 0.7);
+      if (state.secretAltar && state.stationsDone >= 3) cutLandmarkGlow(state.secretAltar.col * TILE, state.secretAltar.row * TILE, 78, 0.85);
+      if (state.levelConfig.exitDoor) cutLandmarkGlow((state.levelConfig.exitDoor.col + 0.5) * TILE, (state.levelConfig.exitDoor.row + 0.5) * TILE, 68, 0.75);
+      for (const it of state.items) {
+        if (!it.collected) cutLandmarkGlow(it.col * TILE, it.row * TILE, 42, 0.55);
+      }
+
+      // Active Flashlight Cone (Level 3 & 4)
+      if (state.levelConfig.hasFlashlight && state.player.flashlightOn && state.player.battery > 0) {
+        const coneLen = 290;
+        const spread = 0.48;
+        const ang = state.player.angle;
+        const fg = lctx.createRadialGradient(px, py, 12, px, py, coneLen);
+        fg.addColorStop(0, 'rgba(0,0,0,1)');
+        fg.addColorStop(0.75, 'rgba(0,0,0,0.92)');
+        fg.addColorStop(1, 'rgba(0,0,0,0)');
+        lctx.fillStyle = fg;
+        lctx.beginPath();
+        lctx.moveTo(px, py);
+        lctx.arc(px, py, coneLen, ang - spread, ang + spread);
+        lctx.closePath();
+        lctx.fill();
+      }
+
+      ctx.drawImage(this.lightCanvas, 0, 0);
+
+      // Warm/tinted light bloom pass
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const fl of state.levelConfig.flickerLights || []) {
+        if (fl.flicker && Math.sin(state.elapsed * 9 + fl.col * 3) + Math.sin(state.elapsed * 23 + fl.row) < -1.1) continue;
+        const lx = fl.col * TILE - camX;
+        const ly = fl.row * TILE - camY;
+        const g = ctx.createRadialGradient(lx, ly, 4, lx, ly, fl.radius * 0.75);
+        g.addColorStop(0, fl.color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(lx, ly, fl.radius * 0.75, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  window.GhostTrain.vfx = new VFXRenderer();
+})();
