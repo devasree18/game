@@ -15,6 +15,7 @@
       };
       this.isAmbienceRunning = false;
       this.trainTimer = null;
+      this.heartbeatTimer = null;
       this.droneNodes = [];
       this.currentLevel = 1;
       this.tension = 0; // 0..1
@@ -99,6 +100,17 @@
         this.trainTimer = setTimeout(scheduleClack, baseTempo);
       };
       scheduleClack();
+
+      // Dynamic Heartbeat when ghosts draw near
+      const scheduleHeartbeat = () => {
+        if (!this.isAmbienceRunning) return;
+        if (this.ctx && this.ctx.state === 'running' && this.tension > 0.32) {
+          this.playHeartbeat(this.tension);
+        }
+        const beatGap = Math.max(420, 1050 - this.tension * 580);
+        this.heartbeatTimer = setTimeout(scheduleHeartbeat, beatGap);
+      };
+      scheduleHeartbeat();
     }
 
     stopAmbience() {
@@ -106,6 +118,10 @@
       if (this.trainTimer) {
         clearTimeout(this.trainTimer);
         this.trainTimer = null;
+      }
+      if (this.heartbeatTimer) {
+        clearTimeout(this.heartbeatTimer);
+        this.heartbeatTimer = null;
       }
       this.droneNodes.forEach(({ osc }) => {
         try { osc.stop(); } catch (_) {}
@@ -274,8 +290,49 @@
     }
 
     playWhisper() {
-      this.playNoiseBurst(0.45, 1800, 0.14, 'bandpass');
-      this.playTone(260, 0.4, 'sine', 0.09, 175);
+      this.playNoiseBurst(0.55, 1950, 0.18, 'bandpass');
+      this.playTone(310, 0.55, 'sine', 0.11, 185);
+      this.playTone(465, 0.48, 'triangle', 0.06, 290);
+    }
+
+    playGhostMoan(intensity = 0.7) {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sine';
+      const base = 240 + Math.random() * 90;
+      osc.frequency.setValueAtTime(base, t);
+      osc.frequency.linearRampToValueAtTime(base * 1.28, t + 0.45);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.68, t + 1.45);
+
+      lfo.frequency.value = 5.5;
+      lfoGain.gain.value = 14;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      const peak = 0.08 * intensity;
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(peak, t + 0.35);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      lfo.start(t);
+      osc.stop(t + 1.55);
+      lfo.stop(t + 1.55);
+      this.playNoiseBurst(0.9, 950, 0.05 * intensity, 'bandpass');
+    }
+
+    playHeartbeat(intensity = 0.6) {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const vol = 0.1 + intensity * 0.14;
+      this.playTone(62, 0.11, 'sine', vol, 32);
+      setTimeout(() => this.playTone(54, 0.13, 'sine', vol * 0.8, 28), 165);
     }
 
     playHorrorStinger() {
