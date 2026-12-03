@@ -337,29 +337,32 @@
       if (!state.loopPuzzle) return;
       const TILE = window.GhostTrain.TILE;
       const lp = state.loopPuzzle;
+      const doneMap = state.loopSigilsDone || {};
       for (const sigil of lp.sigils) {
         const x = sigil.col * TILE;
         const y = sigil.row * TILE;
-        const done = state.loopStep > sigil.index || state.loopBroken;
+        const done = !!doneMap[sigil.index] || state.loopBroken;
         const isSun = sigil.requiredReality === 'normal';
 
         ctx.save();
         ctx.beginPath();
-        ctx.arc(x, y, 18, 0, Math.PI * 2);
+        ctx.arc(x, y, 22, 0, Math.PI * 2);
         ctx.fillStyle = done
-          ? 'rgba(34, 197, 94, 0.25)'
+          ? 'rgba(34, 197, 94, 0.3)'
           : isSun
-          ? 'rgba(245, 158, 11, 0.18)'
-          : 'rgba(56, 189, 248, 0.2)';
+          ? 'rgba(245, 158, 11, 0.2)'
+          : 'rgba(56, 189, 248, 0.22)';
         ctx.fill();
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.5;
         ctx.strokeStyle = done ? '#4ade80' : isSun ? '#fbbf24' : '#38bdf8';
         ctx.stroke();
 
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = done ? '#bbf7d0' : '#f8fafc';
         ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(isSun ? 'SUN' : 'MOON', x, y + 4);
+        ctx.fillText(isSun ? 'SUN' : 'MOON', x, y);
+        ctx.font = 'bold 8px sans-serif';
+        ctx.fillText(done ? '✓ LIT' : isSun ? 'NORMAL' : 'HAUNTED', x, y + 10);
         ctx.restore();
       }
     }
