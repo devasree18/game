@@ -406,8 +406,8 @@
         const div = document.createElement('div');
         div.className = `evidence-card ${found ? 'found' : ''}`;
         div.innerHTML = `
-          <h4>Chapter ${ev.level}: ${found ? ev.title : '??? (Hidden Document)'}</h4>
-          <p>${found ? ev.summary : `Search the darker corners of Chapter ${ev.level} to uncover this evidence.`}</p>
+          <h4>Chapter ${ev.level}: ${found ? ev.title : ev.lockedTitle}</h4>
+          <p>${found ? ev.summary : ev.hint}</p>
         `;
         list.appendChild(div);
       }

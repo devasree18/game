@@ -8,24 +8,32 @@
       id: 1,
       level: 1,
       title: '1924 Passenger Manifest',
+      lockedTitle: 'Torn Passenger Ledger (The Silent Passenger)',
+      hint: 'Hidden in the dark bottom-left luggage corner of Chapter 1. Walk quietly past the seats to claim it.',
       summary: 'A yellowed manifest listing 48 passengers aboard Train G0245. One name is circled in dried ink: "A. Vance — Stationmaster\'s Kin."'
     },
     {
       id: 2,
       level: 2,
       title: 'Stationmaster\'s Telegram',
+      lockedTitle: 'Urgent Dispatch Slip (The Endless Corridor)',
+      hint: 'Tucked in the upper-right alcove of the Clock Parlor after you shatter the Sun/Moon corridor loop.',
       summary: '"STOP DEPARTURE 11:45 STOP THE CONDUCTOR REFUSES TO HALT UNDER THE BLOOD MOON STOP" — dated October 31, 1924.'
     },
     {
       id: 3,
       level: 3,
       title: 'Blood Moon Ritual Log',
+      lockedTitle: 'Sealed Crimson Dossier (The Blood Moon Express)',
+      hint: 'Lies inside the unlit lower cargo bay of Chapter 3 — keep your flashlight ready to ward off The Shadow.',
       summary: 'Notes describing how the Conductor bound the train to an endless temporal rail to keep lost souls from fading into oblivion.'
     },
     {
       id: 4,
       level: 4,
       title: 'Shattered Watch Shard',
+      lockedTitle: 'Missing Brass Gear (The Last Departure)',
+      hint: 'Dropped in the lower-left engineer\'s corner of the Locomotive Control Room behind the first bulkhead.',
       summary: 'The missing brass gear from the Phantom Conductor\'s pocket watch, engraved with your family crest.'
     }
   ];
