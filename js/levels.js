@@ -205,18 +205,17 @@
           id: 'm3',
           col: 21.5,
           row: 5.5,
-          normalText: 'LOOP RIDDLE: "Cross Gate I in NORMAL, Gate II in HAUNTED, Gate III in NORMAL to shatter the Endless Hall."',
-          hauntedText: 'LOOP RIDDLE: "SUN (Normal) -> MOON (Haunted) -> SUN (Normal). Step on the three floor sigils in order!"'
+          normalText: 'LOOP RIDDLE: "Light the SUN seal in NORMAL, then shift (Space) and light the MOON seal in HAUNTED!"',
+          hauntedText: 'LOOP RIDDLE: "Light SUN (Normal) and MOON (Haunted) in any order to shatter the Endless Hall!"'
         }
       ],
       loopPuzzle: {
         // Endless Corridor spans cols 21..29
-        triggerCol: 29.2,
+        triggerCol: 29.5,
         resetCol: 21.8,
         sigils: [
-          { index: 0, col: 23.0, row: 7.5, requiredReality: 'normal', label: 'SUN SIGIL (NORMAL)' },
-          { index: 1, col: 25.5, row: 7.5, requiredReality: 'haunted', label: 'MOON SIGIL (HAUNTED)' },
-          { index: 2, col: 28.0, row: 7.5, requiredReality: 'normal', label: 'SUN SIGIL (NORMAL)' }
+          { index: 0, col: 24.0, row: 7.5, requiredReality: 'normal', label: 'SUN SEAL (NORMAL)' },
+          { index: 1, col: 27.0, row: 7.5, requiredReality: 'haunted', label: 'MOON SEAL (HAUNTED)' }
         ]
       },
       clockPuzzle: {
